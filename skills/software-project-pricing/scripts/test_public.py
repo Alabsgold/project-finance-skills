@@ -66,6 +66,8 @@ class PricingChecks(unittest.TestCase):
         self.assertEqual(result["client_split"][0]["price"], 1)
 
 
+@unittest.skipUnless((ROOT / "docs/codex-routing.md").is_file(),
+                     "Installer tests require the source repository")
 class Installer(unittest.TestCase):
     def test_isolated_install_and_conflict(self):
         for target, suffix in [("claude", "md"), ("codex", "toml")]:
