@@ -1,0 +1,30 @@
+{
+  "project": "Worked example from the video",
+  "currency": "NGN",
+  "rate": { "annual_compensation": 9000000, "annual_expenses": 3000000, "billable_hours": 1000 },
+  "work": [
+    { "item": "UI/UX design", "cost": 600000 },
+    { "item": "Front end and back end", "cost": 3600000 },
+    { "item": "Testing", "cost": 750000 },
+    { "item": "Project management", "cost": 450000 },
+    { "item": "Deployment, documentation and training", "cost": 300000 }
+  ],
+  "other_costs": [
+    { "item": "Other project expenses", "cost": 300000, "source": "Video, 4:42" }
+  ],
+  "contingency_rate": 0.15,
+  "target_margin": 0.25,
+  "operating_monthly": [
+    { "item": "Hosting, services and maintenance", "cost": 500000, "source": "Video, 6:12" }
+  ],
+  "value": {
+    "monthly_loss": 2000000,
+    "recovery": { "cautious": 0.5, "as in the video": 1 },
+    "source": "Video, 5:57"
+  },
+  "milestones": [
+    { "name": "Signed agreement", "share": 0.4 },
+    { "name": "Working version approved", "share": 0.4 },
+    { "name": "Launch and handover", "share": 0.2 }
+  ]
+}
