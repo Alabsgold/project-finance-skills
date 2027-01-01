@@ -46,9 +46,16 @@ def fraction(value, label):
 
 
 def check_keys(obj, allowed, label):
+    if not isinstance(obj, dict):
+        raise EstimateError(f"{label}: expected an object")
     unknown = set(obj) - allowed
     if unknown:
         raise EstimateError(f"{label}: unknown field(s) {sorted(unknown)}; allowed: {sorted(allowed)}")
+
+
+def require_text(value, label):
+    if not isinstance(value, str) or not value.strip():
+        raise EstimateError(f"{label}: expected non-empty text")
 
 
 def hourly_rate(rate):
@@ -95,6 +102,9 @@ def convert(amount, currency, spec):
 
 def cost_line(line, spec, default_rate, label, allowed=LINE_KEYS):
     check_keys(line, allowed, label)
+    for field in ("item", "client_line", "currency", "risk"):
+        if field in line:
+            require_text(line[field], f"{label}.{field}")
     if not line.get("item"):
         raise EstimateError(f"{label}: 'item' is missing")
     label = f"{label} '{line['item']}'"
@@ -104,6 +114,8 @@ def cost_line(line, spec, default_rate, label, allowed=LINE_KEYS):
         raise EstimateError(f"{label}: give exactly one of cost, hours, or low/likely/high")
     hours = None
     if "cost" in line:
+        if "rate" in line:
+            raise EstimateError(f"{label}: rate is only valid with hours")
         amount = num(line["cost"], f"{label}.cost")
     else:
         if points:
@@ -137,7 +149,7 @@ def client_split(lines, charged):
     """Share the whole price across client-facing lines, in proportion to cost.
 
     Lines without a client_line (project management, say) are spread over the rest.
-    Amounts are rounded to 1,000 and the largest line absorbs the difference.
+    Share residual cents by largest remainder to avoid negative lines.
     """
     groups = {}
     for l in lines:
@@ -146,10 +158,23 @@ def client_split(lines, charged):
     visible = sum(groups.values())
     if not visible:
         return []
-    step = D(1000) if charged >= 100000 else D(1)
-    split = {name: (charged * cost / visible / step).quantize(D(1)) * step for name, cost in groups.items()}
-    split[max(groups, key=groups.get)] += charged - sum(split.values())
-    return [{"line": name, "price": amount} for name, amount in split.items()]
+    amounts = allocate(charged, list(groups.values()))
+    return [{"line": name, "price": amount} for name, amount in zip(groups, amounts)]
+
+
+def allocate(total, weights):
+    """Preserve the exact total, including any sub-cent residual for API users."""
+    cents = int((total * 100).to_integral_value())
+    weight_sum = sum(weights)
+    exact = [cents * w / weight_sum for w in weights]
+    units = [int(x) for x in exact]
+    order = sorted(range(len(weights)), key=lambda i: exact[i] - units[i], reverse=True)
+    for index in order[:cents - sum(units)]:
+        units[index] += 1
+    amounts = [D(n) / 100 for n in units]
+    largest = max(range(len(weights)), key=units.__getitem__)
+    amounts[largest] += total - sum(amounts)
+    return amounts
 
 
 def sensitivity(lines, cont_rate, cost, margin, charged):
@@ -170,6 +195,22 @@ def calculate(spec):
     for key in ("project", "currency", "work", "target_margin"):
         if key not in spec:
             raise EstimateError(f"'{key}' is missing")
+    for field in ("project", "currency"):
+        require_text(spec[field], field)
+    for field in ("work", "other_costs", "operating_monthly", "milestones"):
+        if field in spec and not isinstance(spec[field], list):
+            raise EstimateError(f"{field}: expected an array")
+    for line in spec.get("operating_monthly", []):
+        check_keys(line, OPERATING_KEYS, "operating_monthly")
+        if "optional" in line and not isinstance(line["optional"], bool):
+            raise EstimateError("optional must be true or false")
+    fx = spec.get("fx", {})
+    if not isinstance(fx, dict):
+        raise EstimateError("fx must be an object")
+    for code, entry in fx.items():
+        check_keys(entry, {"rate", "date", "source"}, f"fx.{code}")
+        if "rate" not in entry or num(entry["rate"], f"fx.{code}.rate") <= 0:
+            raise EstimateError(f"fx.{code}.rate must be positive")
     if not spec["work"]:
         raise EstimateError("'work' needs at least one line")
 
@@ -261,6 +302,8 @@ def calculate(spec):
     if "value" in spec:
         value = spec["value"]
         check_keys(value, {"monthly_loss", "recovery", "source"}, "value")
+        if not isinstance(value.get("recovery"), dict):
+            raise EstimateError("value.recovery must be an object")
         if "monthly_loss" not in value or not value.get("recovery"):
             raise EstimateError("value needs monthly_loss and recovery, e.g. {\"cautious\": 0.4, \"expected\": 0.7}")
         loss = num(value["monthly_loss"], "value.monthly_loss")
@@ -286,11 +329,13 @@ def calculate(spec):
             check_keys(m, {"name", "share"}, "milestones")
             if "name" not in m or "share" not in m:
                 raise EstimateError("each milestone needs a name and a share")
+            require_text(m["name"], "milestone name")
             shares.append(num(m["share"], f"milestone '{m['name']}'"))
         if sum(shares) != 1:
             raise EstimateError(f"milestone shares add up to {sum(shares)}, not 1")
-        out["milestones"] = [{"name": m["name"], "share": s, "amount": charged * s}
-                             for m, s in zip(spec["milestones"], shares)]
+        payments = allocate(charged, shares)
+        out["milestones"] = [{"name": m["name"], "share": share, "amount": amount}
+                             for m, share, amount in zip(spec["milestones"], shares, payments)]
 
     for code, entry in spec.get("fx", {}).items():
         if not entry.get("source") or not entry.get("date"):
@@ -305,7 +350,8 @@ def render(r):
     cur = r["currency"]
 
     def m(x):
-        return f"-{cur} {-x:,.0f}" if x < 0 else f"{cur} {x:,.0f}"
+        amount = f"{abs(x):,.2f}".removesuffix(".00")
+        return f"{'-' if x < 0 else ''}{cur} {amount}"
 
     def p(x):
         return f"{x * 100:.1f}%"
@@ -377,6 +423,15 @@ def render(r):
     return "\n".join(o)
 
 
+def unique_fields(pairs):
+    obj = {}
+    for key, value in pairs:
+        if key in obj:
+            raise EstimateError(f"duplicate field: {key}")
+        obj[key] = value
+    return obj
+
+
 def main():
     ap = argparse.ArgumentParser(description="Price a client software project.")
     ap.add_argument("estimate")
@@ -385,8 +440,8 @@ def main():
     sys.stdout.reconfigure(encoding="utf-8")
     try:
         with open(args.estimate, encoding="utf-8-sig") as fh:
-            result = calculate(json.load(fh, parse_float=D))
-    except (OSError, json.JSONDecodeError, EstimateError) as e:
+            result = calculate(json.load(fh, parse_float=D, object_pairs_hook=unique_fields))
+    except (OSError, ValueError, ArithmeticError) as e:
         sys.exit(f"Cannot price this estimate: {e}")
     print(json.dumps(result, indent=2, default=float, ensure_ascii=False) if args.json else render(result))
 

@@ -1,0 +1,5 @@
+## Software project finance
+
+When the user needs commercial decisions for client software work, automatically use the project-finance-expert workflow. This includes scoping a brief for an estimate, researching delivery costs, pricing builds or support, comparing quotes, drafting proposals, assessing discounts or scope changes, and reviewing actual costs. For substantial work, delegate the finance portion to the project-finance-expert agent when available and integrate its findings. Do not delegate recursively. For quick questions or if the role is unavailable, apply the workflow directly. Read ~/.codex/skills/project-finance-expert/SKILL.md (or CODEX_HOME/skills/project-finance-expert/SKILL.md when configured), even if omitted from the skill list.
+
+Use only the relevant stages. Respect explicit opt-outs. Skip ordinary coding, implementing payments, unrelated financial topics and product subscription pricing unless the request also requires a software project estimate. Keep private costing separate from client copy. Never send or publish on the strength of this rule.

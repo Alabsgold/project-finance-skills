@@ -1,0 +1,17 @@
+{
+  "project": "Reporting dashboard",
+  "currency": "USD",
+  "work": [
+    {"item": "Dashboard", "hours": 60, "rate": 50, "client_line": "F1 Dashboard"},
+    {"item": "CSV export", "hours": 20, "rate": 50, "client_line": "F2 Export"}
+  ],
+  "hours_per_week": 20,
+  "contingency_rate": 0.20,
+  "target_margin": 0.20,
+  "quoted_price": 6000,
+  "offered_price": 4500,
+  "milestones": [
+    {"name": "Start", "share": 0.4},
+    {"name": "Acceptance", "share": 0.6}
+  ]
+}

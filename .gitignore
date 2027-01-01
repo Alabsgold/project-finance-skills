@@ -2,3 +2,11 @@ __pycache__/
 *.pyc
 # Client work never belongs in this repo
 pricing/
+.env
+.env.*
+.venv/
+*.egg-info/
+.DS_Store
+03-estimate*.json
+03-internal-costing*.md
+03-decision-note*.md

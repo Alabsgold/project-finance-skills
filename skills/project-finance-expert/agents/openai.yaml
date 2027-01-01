@@ -1,0 +1,4 @@
+interface:
+  display_name: "Project Finance Expert"
+  short_description: "Price software builds and review client quotes"
+  default_prompt: "Use $project-finance-expert to review this project and recommend a price, scope and payment schedule."

@@ -19,7 +19,7 @@ Percentages are fractions: 25% is `0.25`. Unknown field names are rejected, so t
   "operating_monthly": [
     { "item": "Hosting", "cost": 0, "currency": "USD", "source": "URL, date" }
   ],
-  "fx": { "USD": { "rate": 0, "source": "URL", "date": "YYYY-MM-DD" } },
+  "fx": { "USD": { "rate": 1, "source": "Replace this example rate with a verified rate and URL", "date": "YYYY-MM-DD" } },
   "tax": { "vat_rate": 0, "withholding_rate": 0, "source": "URL, date" },
   "value": { "monthly_loss": 0, "recovery": { "cautious": 0, "expected": 0 }, "source": "Client's records" },
   "milestones": [
@@ -59,3 +59,9 @@ One file prices one thing. For more, add a suffix to both files: `03-estimate-ph
 Don't pad hours *and* add contingency for the same worry. Three-point hours cover normal variation in known work; contingency covers what nobody has thought of yet.
 
 Put each cost in one place. Contractor hours inside your own `annual_expenses` as well as a `work` line are counted twice.
+
+## Rounding and offers
+
+The calculator keeps decimal precision for the target price. Set a positive quoted_price at your currency's payment precision before issuing a quote. The report displays up to two decimal places. Client lines and payment milestones distribute residual cents by largest remainder. For currencies with a different minor unit, reconcile the final amounts in that currency before sending. JSON numbers are intended for reporting and can lose precision on export.
+
+The sensitivity table models additional work with the same contingency at the quoted price. To test a counteroffer across those scenarios, run a separate estimate using the offer as quoted_price. Keep the original estimate unchanged.
