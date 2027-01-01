@@ -1,0 +1,4 @@
+__pycache__/
+*.pyc
+# Client work never belongs in this repo
+pricing/
